@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Voldis · Espai Horeca · propuesta v3</title>
+<meta name="claude:search" content="Propuesta de decoración de un showroom de distribución de bebidas: galería de vistas y visor 3D interactivo del local con fachada, sala de catas, sala de vinos, cafetería y expositores. Se recorre girando el modelo, saltando entre vistas y activando capas. Fondo oscuro con acento rojo. Maqueta 3D, visita virtual, interiorismo comercial.">
+<style>
+  :root { --fondo: #111113; --panel: #1b1b1f; --linea: #2e2e35; --texto: #f5f3ef; --suave: #a5a09a; --rojo: #dc0019; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--fondo); color: var(--texto); font: 14px/1.35 "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  canvas { display: block; }
+  #panel { position: fixed; top: 0; left: 0; bottom: 0; width: 300px; background: var(--panel); border-right: 1px solid var(--linea); overflow-y: auto; padding: 14px 14px 24px; z-index: 5; }
+  #panel h1 { font: 800 22px "Segoe UI", system-ui, sans-serif; margin: 0 0 2px; color: var(--rojo); letter-spacing: -.02em; }
+  #panel h1 span { color: var(--texto); font-weight: 400; font-size: 15px; }
+  #panel .sub { color: var(--suave); font-size: 12px; margin-bottom: 12px; }
+  .btn { display: block; width: 100%; padding: 9px 10px; margin: 5px 0; border: 1px solid var(--linea); border-radius: 8px; background: transparent; color: var(--texto); font-weight: 600; font-size: 13px; cursor: pointer; text-align: left; }
+  .btn:hover { border-color: var(--rojo); }
+  .btn.pri { background: var(--rojo); border-color: var(--rojo); color: #fff; text-align: center; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .grupo { margin-top: 14px; border-top: 1px solid var(--linea); padding-top: 10px; }
+  .grupo h2 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--suave); margin: 0 0 8px; }
+  label.capa { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }
+  label.capa input { width: 17px; height: 17px; accent-color: var(--rojo); }
+  #renders { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  #renders button { padding: 0; border: 1px solid var(--linea); border-radius: 6px; overflow: hidden; background: #000; cursor: pointer; position: relative; aspect-ratio: 16/9; }
+  #renders button:hover { border-color: var(--rojo); }
+  #renders img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #renders span { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 6px 4px; font-size: 11px; color: #fff; text-align: left; background: linear-gradient(transparent, rgba(0,0,0,.8)); }
+  #cambios { margin: 0; padding-left: 18px; font-size: 12.5px; } #cambios li { margin: 3px 0; }
+  #ayuda { color: var(--suave); font-size: 12px; margin-top: 14px; border-top: 1px solid var(--linea); padding-top: 10px; }
+  #plegar { position: fixed; top: 10px; left: 310px; z-index: 6; background: var(--panel); color: var(--texto); border: 1px solid var(--linea); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+  body.plegado #panel { display: none; } body.plegado #plegar { left: 10px; }
+  #visor { position: fixed; inset: 0; z-index: 20; background: rgba(8,8,10,.96); display: none; align-items: center; justify-content: center; flex-direction: column; }
+  #visor.on { display: flex; }
+  #visor img { max-width: 96vw; max-height: 84vh; border-radius: 6px; }
+  #visor .pie { margin-top: 10px; display: flex; gap: 10px; align-items: center; }
+  #visor .pie b { min-width: 200px; text-align: center; }
+  #visor button { background: var(--panel); color: var(--texto); border: 1px solid var(--linea); border-radius: 8px; padding: 8px 14px; cursor: pointer; font-size: 14px; }
+  #visor button:hover { border-color: var(--rojo); }
+  @media (max-width: 760px), (max-height: 520px) {
+    #panel { width: min(86vw, 330px); box-shadow: 0 0 30px rgba(0,0,0,.6); }
+    #plegar { left: auto; right: 10px; padding: 9px 12px; } body.plegado #plegar { left: 10px; right: auto; }
+    #visor .pie b { min-width: 0; }
+  }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="panel">
+  <h1>Voldis <span>· Espai Horeca</span></h1>
+  <div class="sub" id="estado">cargando…</div>
+  <button class="btn pri" id="btnVR" disabled>Entrar en VR · tamaño real</button>
+  <div class="grupo"><h2>Renders</h2><div id="renders"></div></div>
+  <div class="grupo"><h2>Recorrer el modelo 3D</h2><div id="vistas"></div></div>
+  <div class="grupo"><h2>Capas</h2>
+    <label class="capa"><input type="checkbox" id="cLocal" checked> Local (estado actual)</label>
+    <label class="capa"><input type="checkbox" id="cShow" checked> Showroom (propuesta)</label>
+    <label class="capa"><input type="checkbox" id="cFach"> Fachada exterior</label>
+    <label class="capa"><input type="checkbox" id="cTecho"> Techo</label>
+  </div>
+  <div class="grupo"><h2>Novedades de esta versión</h2><ul id="cambios">
+    <li>Rótulo <b>ESPAI HORECA</b></li>
+    <li>Carpintería de fachada en gris antracita</li>
+    <li>Cristales exteriores con vinilo translúcido (opaco o troquelado, a definir)</li>
+    <li>Placas de marcas de proveedores en fachada (marcadores)</li>
+    <li>Expositores centrales en la sala principal</li>
+    <li>Mueble expositor en la sala de la mesa redonda</li>
+    <li>Pica y lavavajillas en la cafetería</li>
+  </ul></div>
+  <div id="ayuda"><b>Ordenador:</b> arrastra para girar, rueda para acercar, botón derecho para desplazar.<br><b>Móvil:</b> un dedo gira, dos dedos acercan y desplazan.<br><br>Propuesta v3 · modelo orientativo con medidas aproximadas. Los renders son recreaciones a partir del modelo.<br><br>Colabora Media Group</div>
+</div>
+<button id="plegar">☰ Menú</button>
+<div id="visor"><img alt=""><div class="pie"><button id="vPrev">‹ Anterior</button><b id="vTit"></b><button id="vNext">Siguiente ›</button><button id="vCerrar">Cerrar ✕</button></div></div>
+<script>if (window.self !== window.top || window.matchMedia('(max-width: 760px), (max-height: 520px)').matches) document.body.classList.add('plegado');</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const VER = '1512d';
+const $ = s => document.querySelector(s);
+const esMovil = () => matchMedia('(max-width: 760px)').matches;
+
+// ---------- Renders ----------
+const RENDERS = [
+  ['01_Planta', 'Planta'], ['03_Fachada', 'Fachada'], ['05_Cafeteria', 'Cafetería'],
+  ['06_Expositor', 'Expositor'], ['07_Sala_catas', 'Sala de catas'], ['08_Sala_vinos', 'Sala de vinos'],
+];
+let rAct = 0;
+function verRender(i) {
+  rAct = (i + RENDERS.length) % RENDERS.length;
+  $('#visor img').src = `renders/${RENDERS[rAct][0]}.jpg`;
+  $('#vTit').textContent = RENDERS[rAct][1];
+  $('#visor').classList.add('on');
+}
+RENDERS.forEach(([f, t], i) => {
+  const b = document.createElement('button');
+  b.innerHTML = `<img loading="lazy" src="renders/${f}.jpg" alt="${t}"><span>${t}</span>`;
+  b.onclick = () => verRender(i);
+  $('#renders').appendChild(b);
+});
+$('#vPrev').onclick = () => verRender(rAct - 1);
+$('#vNext').onclick = () => verRender(rAct + 1);
+$('#vCerrar').onclick = () => $('#visor').classList.remove('on');
+$('#visor').onclick = e => { if (e.target.id === 'visor') $('#visor').classList.remove('on'); };
+addEventListener('keydown', e => {
+  if (!$('#visor').classList.contains('on')) return;
+  if (e.key === 'Escape') $('#visor').classList.remove('on');
+  if (e.key === 'ArrowLeft') verRender(rAct - 1);
+  if (e.key === 'ArrowRight') verRender(rAct + 1);
+});
+
+// ---------- Visor 3D ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.xr.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xdde5ec);
+// Entorno para reflejos (granito pulido, vidrio, inox)
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.05, 300);
+const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.52;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xc4beb4, 1.75));
+const sol = new THREE.DirectionalLight(0xfff0dc, 1.0); sol.position.set(10, 14, 12); scene.add(sol);
+// Focos calidos de carril en el techo
+[[9.6, 2.5], [9.6, 5.7], [12.1, 2.0], [11.6, 6.0], [3.6, 2.3], [4.2, 6.3]].forEach(([x, y]) => {
+  const f = new THREE.PointLight(0xffd7a3, 2.2, 7, 2); f.position.set(x, 2.1, -y); scene.add(f);
+});
+
+// SketchUp (x, y, z arriba) -> three (x, z, -y)
+const su = a => new THREE.Vector3(a[0], a[2], -a[1]);
+const capas = {};
+const loader = new GLTFLoader();
+const carga = async n => { // el GLB viaja en base64 dentro de un JSON (los artefactos no sirven .glb)
+  const b = atob((await (await fetch(`data/${n}.json`)).json()).glb), u = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+  return new Promise((ok, ko) => loader.parse(u.buffer, '', g => ok(g.scene), ko));
+};
+
+// ---------- Materiales realistas ----------
+const texLoader = new THREE.TextureLoader(), texs = {};
+function tex(n, w, h) { // w x h = metros que cubre una repeticion
+  const k = n + w + 'x' + h;
+  if (!texs[k]) {
+    const t = texLoader.load(`tex/${n}.jpg`);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.repeat.set(1 / w, 1 / h);
+    texs[k] = t;
+  }
+  return texs[k];
+}
+function techoTex() { // placas de falso techo 60x60
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#f1f0ec'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#c9c8c3'; g.lineWidth = 5; g.strokeRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.repeat.set(1 / 0.6, 1 / 0.6); return t;
+}
+function botellasTex([vidrio, etiqueta, capsula]) { // una botella por repeticion (8,5 cm de ancho)
+  const c = document.createElement('canvas'); c.width = 64; c.height = 192; const g = c.getContext('2d');
+  g.fillStyle = '#0b0a0a'; g.fillRect(0, 0, 64, 192);
+  g.fillStyle = vidrio;
+  g.beginPath(); g.moveTo(8, 192); g.lineTo(8, 84); g.quadraticCurveTo(8, 62, 25, 52); g.lineTo(25, 10); g.lineTo(39, 10);
+  g.lineTo(39, 52); g.quadraticCurveTo(56, 62, 56, 84); g.lineTo(56, 192); g.fill();
+  g.fillStyle = capsula; g.fillRect(24, 6, 16, 30);
+  g.fillStyle = etiqueta; g.fillRect(10, 104, 44, 52);
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(16, 116, 32, 5); g.fillRect(20, 128, 24, 3); g.fillRect(20, 136, 24, 3);
+  g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(13, 60, 5, 130); g.fillRect(27, 12, 3, 40);
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy(); t.repeat.set(1 / 0.085, 1); return t;
+}
+// nombre de material de SketchUp -> [textura, ancho m, alto m] + propiedades
+const MAT = {
+  'Suelo granito gris':   { t: ['granito', 1.3, 0.73], tinte: 0xb4b4b8, roughness: 0.16, envMapIntensity: 0.75 },
+  'Panel madera haya':    { t: ['haya', 1.8, 1.0], roughness: 0.42 },
+  'Madera roble':         { t: ['roble', 1.8, 1.0], roughness: 0.5 },
+  'Lamas nogal':          { t: ['haya', 0.9, 0.5], tinte: 0x8a5a36, roughness: 0.55 },
+  'Ladrillo visto':       { t: ['ladrillo', 2.4, 1.34], roughness: 0.92 },
+  'Aplacado piedra':      { t: ['piedra', 3.0, 1.68], roughness: 0.85 },
+  'Fachada revoco beige': { t: ['piedra', 3.0, 1.68], tinte: 0xf2e6cf, roughness: 0.95 },
+  'Acera terracota':      { t: ['terracota', 2.1, 1.2], roughness: 0.8 },
+  'Falso techo 60x60':    { techo: true, roughness: 0.95 },
+  'Vidrio':               { color: 0xd4e6ec, opacity: 0.2, roughness: 0.04, envMapIntensity: 1.0 },
+  'Inox':                 { metalness: 1, roughness: 0.26 },
+  'Metal':                { metalness: 0.9, roughness: 0.4 },
+  'Carpinteria antracita':{ metalness: 0.55, roughness: 0.45 },
+  'Caja fuerte':          { metalness: 0.6, roughness: 0.5 },
+  'Encimera piedra clara':{ roughness: 0.18 },
+  'Negro mate':           { roughness: 0.6 },
+  'Pantalla':             { roughness: 0.08 },
+  'Botellas vino':        { bot: ['#1d070c', '#efe6d2', '#8c1220'], roughness: 0.3 },
+  'Botellas verde':       { bot: ['#143a22', '#f4f1e8', '#c8a24a'], roughness: 0.3 },
+  'Sanitario':            { roughness: 0.12 },
+  'Alicatado aseos':      { roughness: 0.2 },
+  'Rojo Voldis':          { roughness: 0.55 },
+  'Asfalto':              { roughness: 1 },
+};
+// UV por proyeccion de caja en coordenadas de mundo (1 unidad = 1 m)
+function uvMundo(o, caja) { // caja: v = 0..1 en la altura de la pieza (filas de botellas)
+  o.updateWorldMatrix(true, false);
+  const g = o.geometry = o.geometry.clone(), p = g.attributes.position, n = g.attributes.normal;
+  const nm = new THREE.Matrix3().getNormalMatrix(o.matrixWorld), v = new THREE.Vector3(), w = new THREE.Vector3();
+  const uv = new Float32Array(p.count * 2);
+  const bb = caja ? new THREE.Box3().setFromObject(o) : null, hh = bb ? Math.max(1e-6, bb.max.y - bb.min.y) : 1;
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
+    w.fromBufferAttribute(n, i).applyMatrix3(nm);
+    const ax = Math.abs(w.x), ay = Math.abs(w.y), az = Math.abs(w.z);
+    if (caja) {
+      if (ay >= ax && ay >= az) { uv[2 * i] = 0.03; uv[2 * i + 1] = 0.01; }
+      else { uv[2 * i] = ax >= az ? v.z : v.x; uv[2 * i + 1] = (v.y - bb.min.y) / hh; }
+      continue;
+    }
+    if (ay >= ax && ay >= az) { uv[2 * i] = v.x; uv[2 * i + 1] = v.z; }
+    else if (ax >= az) { uv[2 * i] = v.z; uv[2 * i + 1] = v.y; }
+    else { uv[2 * i] = v.x; uv[2 * i + 1] = v.y; }
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+function prepara(obj) {
+  obj.traverse(o => {
+    if (!o.isMesh) return;
+    const ms = Array.isArray(o.material) ? o.material : [o.material];
+    let conTex = false, caja = false;
+    ms.forEach(m => {
+      const d = MAT[m.name] || {};
+      if (!m.userData.listo) {
+        m.userData.listo = true;
+        m.side = THREE.DoubleSide; m.metalness = d.metalness ?? 0; m.roughness = d.roughness ?? 0.85;
+        m.envMapIntensity = d.envMapIntensity ?? (d.metalness ? 0.9 : 0.3);
+        if (d.bot) { m.map = botellasTex(d.bot); m.color.set(0xffffff); }
+        if (!m.map) m.color.convertSRGBToLinear(); // SketchUp exporta el color sRGB como si fuera lineal
+        if (d.color) m.color.set(d.color);
+        if (d.opacity) m.opacity = d.opacity;
+        if (d.t) { m.map = tex(...d.t); m.color.set(d.tinte ?? 0xffffff); }
+        if (d.techo) { m.map = techoTex(); m.color.set(0xffffff); }
+        if (m.opacity < 1) { m.transparent = true; m.depthWrite = false; }
+        m.needsUpdate = true;
+      }
+      if (d.t || d.techo || d.bot) conTex = true;
+      if (d.bot) caja = true;
+    });
+    if (conTex && o.geometry.attributes.normal) uvMundo(o, caja);
+  });
+}
+
+let tween = null;
+function irA(eye, target, ms = 900) {
+  const e0 = camera.position.clone(), t0 = controls.target.clone(), t = performance.now();
+  tween = now => {
+    let k = Math.min(1, (now - t) / ms); k = k * k * (3 - 2 * k);
+    camera.position.lerpVectors(e0, eye, k); controls.target.lerpVectors(t0, target, k);
+    if (k >= 1) tween = null;
+  };
+}
+function capa(nombre, on) { if (capas[nombre]) capas[nombre].visible = on; }
+
+async function inicia() {
+  const datos = await (await fetch(`data/escena.json`)).json();
+  const nombres = ['local', 'showroom', 'fachada', 'techo'];
+  const objs = await Promise.all(nombres.map(carga));
+  objs.forEach((o, i) => { prepara(o); capas[nombres[i]] = o; scene.add(o); });
+  capas.fachada.visible = false; capas.techo.visible = false;
+
+  const cont = $('#vistas');
+  datos.views.forEach((v, i) => {
+    const b = document.createElement('button'); b.className = 'btn'; b.textContent = v.name.replace(/^\d+\s*/, '').replace('Axonometrica', 'Vista general').replace('Cafeteria', 'Cafetería');
+    b.onclick = () => {
+      let eye = su(v.eye), tg = su(v.target);
+      if (!v.persp) { tg = su([7.5, 5.5, 0]); eye = new THREE.Vector3(tg.x, 19, tg.z + 0.01); }
+      else { // el objetivo se acerca al ojo para que girar sea comodo dentro del local
+        const d = tg.clone().sub(eye); if (d.length() > 4 && v.eye[2] < 3) tg = eye.clone().add(d.setLength(4));
+      }
+      const fuera = /Fachada/.test(v.name), dentro = v.persp && v.eye[2] < 3 && !fuera;
+      $('#cFach').checked = fuera; capa('fachada', fuera);
+      $('#cTecho').checked = dentro; capa('techo', dentro);
+      irA(eye, tg); if (esMovil()) document.body.classList.add('plegado');
+    };
+    cont.appendChild(b);
+    if (i === 1) { camera.position.copy(su(v.eye)); controls.target.copy(su(v.target)); }
+  });
+  $('#estado').textContent = 'Propuesta v3 · renders y modelo 3D';
+  window.__listo = true;
+}
+inicia().catch(e => { $('#estado').textContent = 'No se pudo cargar el modelo: ' + e.message; console.error(e); });
+
+$('#cLocal').onchange = e => capa('local', e.target.checked);
+$('#cShow').onchange = e => capa('showroom', e.target.checked);
+$('#cFach').onchange = e => capa('fachada', e.target.checked);
+$('#cTecho').onchange = e => capa('techo', e.target.checked);
+$('#plegar').onclick = () => document.body.classList.toggle('plegado');
+
+// VR a tamano real: se entra de pie junto a la puerta
+if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => {
+  if (!ok) return;
+  const vb = VRButton.createButton(renderer); vb.style.display = 'none'; document.body.appendChild(vb);
+  $('#btnVR').disabled = false; $('#btnVR').onclick = () => vb.click();
+  renderer.xr.addEventListener('sessionstart', () => { rig.position.copy(su([11.6, 1.2, 0])); rig.rotation.y = 0; camera.position.set(0, 0, 0); capa('techo', true); });
+  renderer.xr.addEventListener('sessionend', () => { rig.position.set(0, 0, 0); rig.rotation.y = 0; });
+});
+
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+renderer.setAnimationLoop(now => { if (tween) tween(now); if (!renderer.xr.isPresenting) controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>
