@@ -70,6 +70,7 @@
     <li>Expositores centrales en la sala principal</li>
     <li>Mueble expositor en la sala de la mesa redonda</li>
     <li>Pica y lavavajillas en la cafetería</li>
+    <li>Cristaleras de perfil fino negro mate y vidrio transparente</li>
   </ul></div>
   <div id="ayuda"><b>Ordenador:</b> arrastra para girar, rueda para acercar, botón derecho para desplazar.<br><b>Móvil:</b> un dedo gira, dos dedos acercan y desplazan.<br><br>Propuesta v3 · modelo orientativo con medidas aproximadas. Los renders son recreaciones a partir del modelo.<br><br>Colabora Media Group</div>
 </div>
@@ -90,7 +91,7 @@ const esMovil = () => matchMedia('(max-width: 760px)').matches;
 // ---------- Renders ----------
 const RENDERS = [
   ['01_Planta', 'Planta'], ['03_Fachada', 'Fachada'], ['05_Cafeteria', 'Cafetería'],
-  ['06_Expositor', 'Expositor'], ['07_Sala_catas', 'Sala de catas'], ['08_Sala_vinos', 'Sala de vinos'],
+  ['06_Expositor', 'Expositor'], ['07_Sala_catas', 'Sala de catas'], ['09_Cristalera_catas', 'Cristalera de catas'], ['08_Sala_vinos', 'Sala de vinos'], ['10_Piso_arriba', 'Piso de arriba'],
 ];
 let rAct = 0;
 function verRender(i) {
@@ -200,6 +201,7 @@ const MAT = {
   'Caja fuerte':          { metalness: 0.6, roughness: 0.5 },
   'Encimera piedra clara':{ roughness: 0.18 },
   'Negro mate':           { roughness: 0.6 },
+  'Perfil':               { roughness: 0.6 },
   'Pantalla':             { roughness: 0.08 },
   'Botellas vino':        { bot: ['#1d070c', '#efe6d2', '#8c1220'], roughness: 0.3 },
   'Botellas verde':       { bot: ['#143a22', '#f4f1e8', '#c8a24a'], roughness: 0.3 },
